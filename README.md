@@ -31,8 +31,8 @@ server inside your HA environment.
 
 | Field | Default | Description |
 |---|---|---|
-| `version` | `4.20.3-1` | Add-on release version. Bump this when updating. |
-| `build.args.VERSION` | `v4.20.3` | Upstream server.js release tag. |
+| `version` | `4.22.0-1` | Add-on release version. Bump this when updating. |
+| `build.args.VERSION` | `v4.22.0` | Upstream server.js release tag. |
 | `build.args.JELLYFIN_VERSION` | `4.4.1-4` | Jellyfin ffmpeg package version. |
 | `NO_CORS` | `1` | Disable CORS checks (needed for HA web UI). |
 | `APP_PATH` | `/config/stremio` | Where server settings/certificates are stored. |
@@ -46,9 +46,9 @@ instance via the HA add-on configuration editor.
 
 When Stremio publishes a new tagged release (e.g., `v4.21.1`):
 
-1. Edit `version:` in `addon.yaml` from `4.20.3-1` to `4.21.1-1`.
-2. Edit `build.args.VERSION` from `v4.20.3` to `v4.21.1`.
-3. Bump the add-on `version` field — see CHANGELOG pattern `[4.20.3-1]`.
+1. Edit `version:` in `addon.yaml` from `4.20.3-1` to `4.22.0-1`.
+2. Edit `build.args.VERSION` from `v4.20.3` to `v4.22.0`.
+3. Bump the add-on `version` field — see CHANGELOG pattern `[4.22.0-1]`.
 4. Publish via HA repository manifest.
 
 That's it — one line for the server.js tag, one for the add-on version.

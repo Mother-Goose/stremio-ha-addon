@@ -4,7 +4,7 @@ FROM node:20-alpine
 LABEL org.opencontainers.image.source=https://github.com/Mother-Goose/stremio-ha-addon
 LABEL org.opencontainers.image.description="Stremio Web Player and Server"
 LABEL org.opencontainers.image.licenses=MIT
-LABEL version=v4.20.3
+LABEL version=v4.22.0
 
 WORKDIR /stremio
 
@@ -13,7 +13,7 @@ RUN apk add --no-cache bash wget ca-certificates ffmpeg
 
 # Copy download script + fetch server.js
 COPY download_server.sh download_server.sh
-RUN chmod +x download_server.sh && BUILD=desktop VERSION=v4.20.3 ./download_server.sh
+RUN chmod +x download_server.sh && BUILD=desktop VERSION=v4.22.0 ./download_server.sh
 
 # Copy certificate.js and start script
 COPY . .

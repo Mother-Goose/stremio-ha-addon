@@ -1,8 +1,8 @@
 ---
 name: "Stremio Server"
 slug: "stremio-server"
-version: "1.4.0"
-version_str: "1.4.0"
+version: "4.22.0-1"
+version_str: "4.22.0-1"
 description: "Self-hosted Stremio streaming server for Home Assistant"
 url: "https://github.com/Mother-Goose/stremio-ha-addon"
 
@@ -10,7 +10,7 @@ url: "https://github.com/Mother-Goose/stremio-ha-addon"
 build:
   dockerfile: ./Dockerfile
   args:
-    VERSION: "v4.20.3"
+    VERSION: "v4.22.0"
     JELLYFIN_VERSION: "4.4.1-4"
 
 # --- Ports exposed to HA host ---

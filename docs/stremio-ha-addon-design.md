@@ -114,7 +114,7 @@ stremio-ha-addon/
 FROM node:14
 
 # --- Build-time args — bump VERSION here to update upstream release ---
-ARG VERSION=v4.20.3
+ARG VERSION=v4.22.0
 ARG BUILD=desktop
 ARG JELLYFIN_VERSION=4.4.1-4
 
@@ -181,8 +181,8 @@ Exact upstream copy → **no divergence risk**.
 ---
 name: "Stremio Server"
 slug: "stremio-server"
-version: "4.20.3-1"
-version_str: "4.20.3-1"
+version: "4.22.0-1"
+version_str: "4.22.0-1"
 description: "Self-hosted Stremio streaming server"
 url: "https://github.com/Stremio/server-docker"
 
@@ -190,7 +190,7 @@ url: "https://github.com/Stremio/server-docker"
 build:
   dockerfile: ./Dockerfile
   args:
-    VERSION: "v4.20.3"
+    VERSION: "v4.22.0"
     JELLYFIN_VERSION: "4.4.1-4"
 
 # --- Ports exposed to HA host ---
@@ -214,8 +214,8 @@ host_network: false
 arch: [amd64, arm64, armv7]
 ```
 
-**Versioning scheme:** `<stremio-version>-<addon-build>` (e.g., `4.20.3-1`).
-- `4.20.3` = upstream server.js version
+**Versioning scheme:** `<stremio-version>-<addon-build>` (e.g., `4.22.0-1`).
+- `4.22.0` = upstream server.js version
 - `-1` = revision of this add-on packaging
 
 **Architecture support:** `amd64` (x86), `arm64` (AArch64), `armv7` (32-bit ARM)
@@ -240,6 +240,11 @@ Sections:
 Keep-a-changelog format, keyed by add-on version:
 
 ```
+## [4.22.0-1] — 2026-12-31
+- Update to Stremio server.js v4.22.0
+- Bump add-on version from 4.20.3-1 to 4.22.0-1
+- Update build args to track upstream release v4.22.0
+
 ## [4.20.3-1] — 2026-10-24
 - Updated to Stremio server.js v4.20.3
 - Initial HA add-on packaging
@@ -287,7 +292,7 @@ And set `APP_PATH=/config/stremio` so the app writes directly there instead of
 
 Before marking the spec complete:
 
-1. **Build succeeds** — `docker build` with `VERSION=v4.20.3`
+1. **Build succeeds** — `docker build` with `VERSION=v4.22.0`
 2. **server.js downloads** — confirm `RUN ./download_server.sh` fetched it
 3. **Container starts** — `docker run` → `node server.js` runs without crash
 4. **Port reachable** — `curl http://localhost:11470` returns JSON API spec
