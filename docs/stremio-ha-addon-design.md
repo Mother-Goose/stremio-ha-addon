@@ -147,11 +147,12 @@ ENV FFPROBE_BIN=/usr/bin/ffprobe
 ENV APP_PATH=/config/stremio
 ENV NO_CORS=1
 ENV CASTING_DISABLED=1
-ENV WEBUI_LOCATION=https://app.stremio.io/shell-v4.4/
+ENV WEBUI_LOCATION=https://app.strem.io/shell-v4.4/
 ENV WEBUI_INTERNAL_PORT=8080
 
 # Expose service ports (mapped via config.yaml)
-EXPOSE 11470 12470
+# 11470 = HTTP API, 12470 = HTTPS
+EXPOSE 11470 8080 12470
 
 # start.sh: certificate fetch (if IPADDRESS set) then exec node server.js
 ENTRYPOINT ["/stremio/start.sh"]
