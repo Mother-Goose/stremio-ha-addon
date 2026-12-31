@@ -23,16 +23,17 @@ LABEL org.opencontainers.image.licenses=MIT
 
 WORKDIR /stremio
 
-# Install bash, ffmpeg, wget, ca-certificates (upstream image ships no ffmpeg)
-RUN apk add --no-cache bash wget ca-certificates ffmpeg
+# Install bash, ffmpeg, wget, curl, ca-certificates (upstream image ships no ffmpeg)
+RUN apk add --no-cache bash wget curl ca-certificates ffmpeg
 
 # Copy server.js from the upstream image (no dl.strem.io fetch at build time)
 COPY --from=upstream /stremio/server.js ./server.js
 
-# HA-specific helper scripts: cert fetch + start wrapper
+# HA-specific helper scripts: cert fetch + start wrapper + https check
 COPY certificate.js ./certificate.js
 COPY start.sh ./start.sh
-RUN chmod +x certificate.js start.sh
+COPY check-https.sh ./check-https.sh
+RUN chmod +x certificate.js start.sh check-https.sh
 
 # --- HA-specific environment defaults ---
 # Also exposed in stremio-server/config.yaml so users can override via the HA UI.
