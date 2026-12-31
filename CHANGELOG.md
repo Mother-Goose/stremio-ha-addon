@@ -7,7 +7,17 @@ All notable changes to this Home Assistant add-on will be documented here.
 ## [4.22.0-1] - 2026-12-31
 - Update to Stremio server.js v4.22.0
 - Bump add-on version from 4.20.3-1 to 4.22.0-1
-- Update build args to track upstream release v4.22.0
+- **Migrate to upstream Docker Hub images**: multi-stage Dockerfile
+  now pulls `stremio/server:v4.22.0` from Docker Hub and extracts
+  `server.js` (no more build-time `dl.strem.io` download via
+  `download_server.sh`). This lets the add-on track Docker Hub releases
+  (currently up to v4.25.3) even when `dl.strem.io` lags behind.
+- Runtime now uses Node 20 Alpine (needed by `certificate.js` for
+  global `fetch`/`AbortController`; upstream image ships Node 14) and
+  installs ffmpeg/ffprobe via `apk` (upstream image ships no ffmpeg).
+- Removed `build.args.VERSION` / `build.args.JELLYFIN_VERSION` from
+  config.yaml — the upstream version is now pinned via the `FROM` tag in
+  the Dockerfile.
 
 ## [4.20.3-1] - 2026-10-24
 
