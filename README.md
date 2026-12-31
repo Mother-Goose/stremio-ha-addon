@@ -32,26 +32,24 @@ server inside your HA environment.
 | Field | Default | Description |
 |---|---|---|
 | `version` | `4.22.0-1` | Add-on release version. Bump this when updating. |
-| `build.args.VERSION` | `v4.22.0` | Upstream server.js release tag. |
-| `build.args.JELLYFIN_VERSION` | `4.4.1-4` | Jellyfin ffmpeg package version. |
+| `FROM` tag | `stremio/server:v4.22.0` | Upstream Docker Hub image tag. Edit in `stremio-server/Dockerfile`. |
+| `FFMPEG_BIN` | `/usr/bin/ffmpeg` | Path to ffmpeg binary inside the container. |
+| `FFPROBE_BIN` | `/usr/bin/ffprobe` | Path to ffprobe binary inside the container. |
 | `NO_CORS` | `1` | Disable CORS checks (needed for HA web UI). |
 | `APP_PATH` | `/config/stremio` | Where server settings/certificates are stored. |
-| `FFMPEG_BIN` | `/usr/lib/jellyfin-ffmpeg/ffmpeg` | Path to ffmpeg binary inside the container. |
-| `FFPROBE_BIN` | `/usr/lib/jellyfin-ffmpeg/ffprobe` | Path to ffprobe binary inside the container. |
 
 You can override `NO_CORS`, `APP_PATH`, `FFMPEG_BIN`, or `FFPROBE_BIN` per
 instance via the HA add-on configuration editor.
 
 ## Updating to a new Stremio release
 
-When Stremio publishes a new tagged release (e.g., `v4.21.1`):
+When Stremio publishes a new upstream image tag (e.g., `v4.23.0`):
 
-1. Edit `version:` in `addon.yaml` from `4.20.3-1` to `4.22.0-1`.
-2. Edit `build.args.VERSION` from `v4.20.3` to `v4.22.0`.
-3. Bump the add-on `version` field — see CHANGELOG pattern `[4.22.0-1]`.
-4. Publish via HA repository manifest.
+1. Edit the `FROM` tag in `stremio-server/Dockerfile` from `stremio/server:v4.22.0` to `stremio/server:v4.23.0`.
+2. Bump the add-on `version:` field — see CHANGELOG pattern `[4.22.0-1]`.
+3. Publish via HA repository manifest.
 
-That's it — one line for the server.js tag, one for the add-on version.
+That's it — one line for the upstream image tag, one for the add-on version.
 
 ## Usage
 
@@ -67,7 +65,7 @@ That's it — one line for the server.js tag, one for the add-on version.
 
 - **Server won't start:** confirm `/config/stremio` is writable on the HA host.
 - **Permission denied:** the volume mount must be `rw` (see `addon.yaml`).
-- **ffmpeg missing:** the Jellyfin ffmpeg package is baked into the image at
-  `/usr/lib/jellyfin-ffmpeg/ffmpeg`; you don't need a host ffmpeg install.
+- **ffmpeg missing:** ffmpeg/ffprobe are installed at `/usr/bin/ffmpeg` and
+  `/usr/bin/ffprobe` inside the image (via `apk`); you don't need a host ffmpeg install.
 - **Port already bound:** HA's supervisor manages the port mapping — if
   another service uses 11470/12470, stop it first.
