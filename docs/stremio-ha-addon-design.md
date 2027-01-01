@@ -12,17 +12,13 @@
 Package [Stremio/server-docker](https://github.com/Stremio/server-docker) as a
 Home Assistant add-on that:
 
-1. **Builds a container by extracting `server.js` from the official upstream
-   Docker Hub image (`stremio/server:<tag>`)** — no build-time download from
-   `dl.strem.io`; this lets the add-on track Docker Hub releases even when
-   `dl.strem.io` lags behind.
+1. Builds a container from the official upstream Dockerfile + logic
 2. Exposes HTTP (`11470`) and HTTPS (`12470`) ports on localhost
-3. Installs `ffmpeg`/`ffprobe` via Alpine `apk` (the upstream image ships
-   no ffmpeg; we bake them in)
+3. Mounts the Jellyfin ffmpeg/ffprobe binaries read-only (matching upstream
+   `docker-compose.yml`)
 4. Persists `~/.stremio-server` to a local HA volume for upgrade survival
 5. Sets HA-specific defaults (`NO_CORS`, `APP_PATH`, `CASTING_DISABLED`)
-6. Supports bumping to new Stremio releases by changing the `FROM` tag in the
-   multi-stage Dockerfile
+6. Supports bumping to new Stremio releases via a single `VERSION` arg change
 
 ### Non-goals
 
@@ -54,49 +50,43 @@ The upstream `docker-compose.yml` mounts:
 - `/bin/ffprobe:/bin/ffprobe:ro`
 - Sets `FFMPEG_BIN=/bin/ffmpeg`, `FFPROBE_BIN=/bin/ffprobe`
 
-**Key insight:** the upstream image ships no ffmpeg. Since we no longer install
-the jellyfin-ffmpeg `.deb`, ffmpeg/ffprobe are installed via Alpine `apk`
-(`/usr/bin/ffmpeg`, `/usr/bin/ffprobe`) and `FFMPEG_BIN`/`FFPROBE_BIN` are
-set to those paths.
+**Key insight:** jellyfin-ffmpeg installs to `/usr/lib/jellyfin-ffmpeg/ffmpeg`
+on Debian ([source][1]), not `/usr/bin/ffmpeg`. Upstream's compose assumes the
+host has ffmpeg/ffprobe at those paths. For HA (which may not), we should
+prefer the **baked-in** jellyfin-ffmpeg binary at the standard Debian path and
+set `FFMPEG_BIN`/`FFPROBE_BIN` to point at it.
 
 [1]: https://github.com/jellyfin/jellyfin-ffmpeg "jellyfin-ffmpeg packaging repo"
 
 ---
 
-## Selected Approach: Multi-stage build from upstream Docker Hub image
+## Selected Approach: Forked Dockerfile (Option A)
 
-We build a **two-stage Dockerfile**: stage 1 is `stremio/server:<tag>` (the
-official Docker Hub image, used only to supply `server.js`), and stage 2 is a
-`node:20-alpine` runtime that installs `ffmpeg`, copies `server.js` from stage
-1, and runs our HA-specific `start.sh` (certificate fetch + `node server.js`).
-
-Why not a single stage (just `FROM stremio/server:<tag>`)?
-The upstream image runs **Node 14**, which lacks the global `fetch` /
-`AbortController` that our `certificate.js` requires, and it **ships no
-ffmpeg**. The multi-stage runtime gives us Node 20 + ffmpeg while still
-tracking the upstream image's `server.js`.
+We copy the upstream file and adapt it for HA instead of wrapping the remote URL.
 
 **Why not Option B (remote Dockerfile URL)?**
-The upstream Dockerfile fetches `server.js` from `dl.strem.io` at build time,
-which lags behind Docker Hub (Docker Hub had v4.25.3 while `dl.strem.io`
-stopped at v4.22.0).
+The upstream Dockerfile uses `COPY download_server.sh download_server.sh`, which
+fails when HA builds from a remote URL (build context ≠ upstream repo). Making
+it work requires shipping `download_server.sh` locally anyway → lands back at
+Option A.
 
-**Why not Option C (prebuilt image directly)?**
-Adds CI + registry complexity and inherits the Node 14 / no-ffmpeg issues above.
+**Why not Option C (prebuilt image)?**
+Adds CI + registry complexity; update flow already simple with Option A.
 
 ### Update Flow
 
-When Stremio publishes a new Docker Hub tag (e.g., `v4.25.3`):
+When Stremio releases a new version (e.g., `v4.21.1`):
 
-1. **Bump the `FROM` tag** in `stremio-server/Dockerfile` from
-   `stremio/server:v4.22.0 AS upstream` to the new tag.
-2. **Bump the add-on `version`** in `stremio-server/config.yaml` (e.g.,
-   `4.22.0-1` → `4.25.3-1`).
-3. **HA users** — if registered as a repository, they get a notification to
+1. **Check upstream** — did `Dockerfile` or `download_server.sh` change?
+   - If yes → merge changes into our copies.
+   - If no → just bump.
+2. **Bump `VERSION`** arg in `Dockerfile` to the new release tag.
+3. **Bump `addon.yaml` version** (e.g., `2` → `3`).
+4. **HA users** — if registered as a repository, they get a notification to
    update. No data loss (volume mounted).
 
-This is **minimal ongoing maintenance** because the upstream image is small
-and the version is pinned in one `FROM` line.
+This is **minimal ongoing maintenance** because the upstream Dockerfile is
+small and stable.
 
 ---
 
@@ -104,12 +94,9 @@ and the version is pinned in one `FROM` line.
 
 ```
 stremio-ha-addon/
-├── stremio-server/
-│   ├── Dockerfile          (multi-stage: stremio/server → node:20-alpine)
-│   ├── config.yaml         (HA add-on manifest)
-│   ├── certificate.js      (cert fetch for HTTPS)
-│   ├── start.sh            (entrypoint: cert fetch → node server.js)
-│   └── download_server.sh  (kept for reference; no longer used at build time)
+├── Dockerfile
+├── download_server.sh      (copied from upstream, unchanged)
+├── addon.yaml              (HA add-on manifest)
 ├── README.md
 ├── CHANGELOG.md
 └── docs/
@@ -120,85 +107,123 @@ stremio-ha-addon/
 
 ## File-by-File Design
 
-### `Dockerfile` — multi-stage build (upstream image + Node 20 runtime)
+### `Dockerfile` — adapted from upstream
 
 ```dockerfile
-# Stage 1: upstream Stremio server image (contains server.js)
-FROM stremio/server:v4.22.0 AS upstream
+# Pin Node 14 to match upstream; EOL is acceptable here
+FROM node:14
 
-# Stage 2: HA-optimized runtime (Node 20 for certificate.js globals; apk ffmpeg)
-FROM node:20-alpine
+# --- Build-time args — bump VERSION here to update upstream release ---
+ARG VERSION=v4.22.0
+ARG BUILD=desktop
+ARG JELLYFIN_VERSION=4.4.1-4
 
-RUN apk add --no-cache bash wget ca-certificates ffmpeg
+LABEL com.stremio.vendor="Smart Code Ltd."
+LABEL version=${VERSION}
+LABEL description="Stremio's streaming Server (HA add-on)"
 
+SHELL ["/bin/sh", "-c"]
 WORKDIR /stremio
 
-# Copy server.js from upstream image (no dl.strem.io fetch at build time)
-COPY --from=upstream /stremio/server.js ./server.js
+# Install wget (needed for server.js fetch)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
-# HA-specific helper scripts: cert fetch + start wrapper
-COPY certificate.js ./certificate.js
-COPY start.sh ./start.sh
-RUN chmod +x certificate.js start.sh
+# ——— ffmpeg install (kept identical to upstream) ———
+# Fixes archive.debian.org issue present in upstream Dockerfile
+RUN sed -i 's/deb\.debian/archive.debian/g' /etc/apt/sources.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends wget
 
-# --- HA-specific environment defaults ---
-ENV FFMPEG_BIN=/usr/bin/ffmpeg
-ENV FFPROBE_BIN=/usr/bin/ffprobe
+RUN wget https://repo.jellyfin.org/archive/ffmpeg/debian/${JELLYFIN_VERSION}/jellyfin-ffmpeg_${JELLYFIN_VERSION}-buster_$(dpkg --print-architecture).deb \
+    && apt-get install -y ./jellyfin-ffmpeg_${JELLYFIN_VERSION}-buster.deb \
+    && rm jellyfin-ffmpeg_${JELLYFIN_VERSION}-buster.deb
+
+# ——— Copy download script + fetch server.js via build arg ———
+COPY download_server.sh download_server.sh
+RUN VERSION=${VERSION} ./download_server.sh
+
+# Overlay any local files for custom builds
+COPY . .
+
+# Persist data
+VOLUME ["/root/.stremio-server"]
+
+# Expose service ports
+EXPOSE 11470 12470
+
+# Environment defaults — HA-specific overrides allowed via addon.yaml
+ENV FFMPEG_BIN=/usr/lib/jellyfin-ffmpeg/ffmpeg
+ENV FFPROBE_BIN=/usr/lib/jellyfin-ffmpeg/ffprobe
 ENV APP_PATH=/config/stremio
 ENV NO_CORS=1
 ENV CASTING_DISABLED=1
-ENV WEBUI_LOCATION=https://app.strem.io/shell-v4.4/
-ENV WEBUI_INTERNAL_PORT=8080
 
-# Expose service ports (mapped via config.yaml)
-# 11470 = HTTP API, 12470 = HTTPS
-EXPOSE 11470 8080 12470
-
-# start.sh: certificate fetch (if IPADDRESS set) then exec node server.js
-ENTRYPOINT ["/stremio/start.sh"]
+ENTRYPOINT ["node", "server.js"]
 ```
 
-**Design decisions:**
-- Stage 2 uses **Node 20 Alpine** (not upstream's Node 14) because
-  `certificate.js` requires global `fetch`/`AbortController`.
-- ffmpeg is installed via `apk` (upstream image ships no ffmpeg).
-- `server.js` is taken from the upstream image (same binary you downloaded
-  from `dl.strem.io`, but tracked via Docker Hub).
-- The volume mapping is handled by HA via the `map:` section in
-  `stremio-server/config.yaml`, not via a Dockerfile `VOLUME`.
-- `FFMPEG_BIN`/`FFPROBE_BIN` point at `/usr/bin/` (from `apk`).
-- `WEBUI_LOCATION`/`WEBUI_INTERNAL_PORT` mirror the upstream image env.
+**Notes:**
+- `VOLUME ["/root/.stremio-server"]` + `APP_PATH=/config/stremio` in HA means
+  HA maps `/config` → `/root/.stremio-server`. We must confirm HA volume logic
+  in `addon.yaml` ensures this works.
+- `FFMPEG_BIN`/`FFPROBE_BIN` point to the baked-in jellyfin-ffmpeg path, so users
+  don't need ffmpeg on the host.
+- `NO_CORS=1` is HA-friendly (lets the HA web UI reach the server).
 
 ### `download_server.sh`
 
-No longer used at build time — `server.js` is extracted from the upstream
-Docker Hub image via `COPY --from=upstream`. Kept in the repo for reference
-only (historical copy of the original download script).
+Exact upstream copy → **no divergence risk**.
 
-### `config.yaml`
+### `addon.yaml`
 
-Points at the real `stremio-server/config.yaml`:
-- `build:` contains only `dockerfile: ./Dockerfile` (no build args; the
-  upstream version is pinned via the `FROM` tag in the Dockerfile)
-- `ports:` maps `11470/tcp`, `8085/tcp` (→ 8080), `12470/tcp`
-- `map:` maps the add-on data dir to `/config/stremio`
-- `environment:` sets `APP_PATH=/config/stremio`
-- `options:` lists user-configurable Stremio env vars (with `legacy: true`
-  they are passed as Docker env vars)
-- `legacy: true`, `host_network: false`, `arch: [amd64, aarch64, armv7]`
+```yaml
+---
+name: "Stremio Server"
+slug: "stremio-server"
+version: "4.22.0-1"
+version_str: "4.22.0-1"
+description: "Self-hosted Stremio streaming server"
+url: "https://github.com/Stremio/server-docker"
+
+# --- Build config — bump `args.VERSION` to update upstream ---
+build:
+  dockerfile: ./Dockerfile
+  args:
+    VERSION: "v4.22.0"
+    JELLYFIN_VERSION: "4.4.1-4"
+
+# --- Ports exposed to HA host ---
+ports:
+  - port: 11470  # HTTP
+  - port: 12470  # HTTPS
+
+# --- Environment overrides ---
+environment:
+  - FFMPEG_BIN=/usr/lib/jellyfin-ffmpeg/ffmpeg
+  - FFPROBE_BIN=/usr/lib/jellyfin-ffmpeg/ffprobe
+  - APP_PATH=/config/stremio
+  - NO_CORS=1
+
+# --- Persistent data volume ---
+volumes:
+  - /config/stremio:/root/.stremio-server:rw
+
+# Required by HA add-on runtime
+host_network: false
+arch: [amd64, arm64, armv7]
+```
 
 **Versioning scheme:** `<stremio-version>-<addon-build>` (e.g., `4.22.0-1`).
-- `4.22.0` = upstream server.js version (pinned via `FROM stremio/server:v4.22.0`)
+- `4.22.0` = upstream server.js version
 - `-1` = revision of this add-on packaging
 
-**Architecture support:** `amd64` (x86_64), `aarch64` (ARM 64-bit), `armv7` (32-bit ARM)
-match HA-supported boards. Upstream Docker Hub image is multi-arch; HA builds
-each arch from the same Dockerfile.
+**Architecture support:** `amd64` (x86), `arm64` (AArch64), `armv7` (32-bit ARM)
+match HA-supported boards. The upstream Dockerfile doesn't multi-arch build, so
+HA's builder handles cross-compilation via its own infrastructure.
 
-> **Open Questions**:
-1. Should we add a health check that the container responds on 11470?
-2. SO_REUSEADDR workaround — some HA installs report port-binding lag during
-   HA restart; revisit if users hit it.
+> **Open Questions (post-spec review)**:
+1. Does HA's `@Supervisor` builder run QEMU emulation for `arm64`/`armv7` for Node 14 images, since upstream only ships multi-arch via community builds?
 
 ### `README.md`
 
@@ -212,33 +237,17 @@ Sections:
 
 ### `CHANGELOG.md`
 
-Keep-a-changelog format, keyed by add-on version. The `4.22.0-1` entry
-documents the Docker Hub migration; future entries follow the same pattern:
+Keep-a-changelog format, keyed by add-on version:
 
 ```
-## [4.25.3-1] - YYYY-MM-DD
-- Update to Stremio server v4.25.3 (from Docker Hub image `stremio/server:v4.25.3`)
-- Bump `FROM` tag in `stremio-server/Dockerfile` to `stremio/server:v4.25.3`
-- Bump add-on version from 4.22.0-1 to 4.25.3-1
-
-## [4.22.0-1] - 2026-12-31
+## [4.22.0-1] — 2026-12-31
 - Update to Stremio server.js v4.22.0
 - Bump add-on version from 4.20.3-1 to 4.22.0-1
-- **Migrate to upstream Docker Hub images**: multi-stage Dockerfile now pulls
-  `stremio/server:v4.22.0` from Docker Hub and extracts `server.js` (no more
-  build-time `dl.strem.io` download via `download_server.sh`).
-- Runtime now uses Node 20 Alpine (needed by `certificate.js` for global
-  `fetch`/`AbortController`; upstream image ships Node 14) and installs
-  ffmpeg/ffprobe via `apk` (upstream image ships no ffmpeg).
-- Removed `build.args.VERSION` / `build.args.JELLYFIN_VERSION` from
-  config.yaml — upstream version pinned via the `FROM` tag in Dockerfile.
+- Update build args to track upstream release v4.22.0
 
-## [4.20.3-1] - 2026-10-24
-- Initial HA add-on package for Stremio server v4.20.3.
-- Package wraps `Stremio/server-docker` upstream Dockerfile with HA-specific
-  defaults (`APP_PATH=/config/stremio`, `NO_CORS=1`, `CASTING_DISABLED=1`).
-- Exposes ports 11470 (HTTP) and 12470 (HTTPS).
-- Persists `~/.stremio-server` under `/config/stremio` via HA volume mount.
+## [4.20.3-1] — 2026-10-24
+- Updated to Stremio server.js v4.20.3
+- Initial HA add-on packaging
 ```
 
 ### `docs/config.md`
@@ -255,14 +264,12 @@ The Stremio server writes to `$APP_PATH` (default `~/.stremio-server`).
 Mapping:
 | HA Side | Container Side | Purpose |
 |---|---|---|
-| `/config/stremio` | `/config/stremio` | Persistent Stremio data/config |
+| `/config/stremio` | `/root/.stremio-server` | Persistent Stremio data/config |
 
-In `stremio-server/config.yaml`:
+In `addon.yaml`:
 ```yaml
-map:
-  - type: app_config
-    path: /config/stremio
-    read_only: false
+volumes:
+  - /config/stremio:/root/.stremio-server:rw
 ```
 
 And set `APP_PATH=/config/stremio` so the app writes directly there instead of
@@ -274,8 +281,8 @@ And set `APP_PATH=/config/stremio` so the app writes directly there instead of
 
 | Threat | Mitigation |
 |---|---|
-| `server.js` extracted from upstream Docker Hub image | Pin `FROM stremio/server:<tag>` to a tagged release, not `master` |
-| ffmpeg installed from Alpine package repo | `apk add --no-cache` in Dockerfile; review on each bump |
+| Server.js binary fetched at build time | Pin `VERSION` to a tagged release, not `master` |
+| ffmpeg package fetched from repo.jellyfin.org | Pin exact `JELLYFIN_VERSION` |
 | No TLS by default | Document that users must put a reverse proxy (NGINX/etc) in front |
 | Binding to ports | Limited to localhost exposure via HA's supervisor (default) |
 
@@ -285,21 +292,18 @@ And set `APP_PATH=/config/stremio` so the app writes directly there instead of
 
 Before marking the spec complete:
 
-1. **Build succeeds** — `docker build` of the multi-stage Dockerfile
-2. **server.js sourced from upstream** — image contains `server.js` copied
-   from the `stremio/server:v4.22.0` stage (not fetched from `dl.strem.io`)
-3. **Container starts** — `docker run` → `start.sh` runs `node server.js`
-   without crash (Node 20 provides `fetch`/`AbortController`)
+1. **Build succeeds** — `docker build` with `VERSION=v4.22.0`
+2. **server.js downloads** — confirm `RUN ./download_server.sh` fetched it
+3. **Container starts** — `docker run` → `node server.js` runs without crash
 4. **Port reachable** — `curl http://localhost:11470` returns JSON API spec
-5. **ffmpeg available** — `ffmpeg -version` and `ffprobe -version` inside
-   container work (`/usr/bin/ffmpeg`, `/usr/bin/ffprobe`)
+5. **ffmpeg available** — `ffmpeg -version` inside container works
 6. **Config persists** — write settings.json, restart container → file survives
-7. **Test suite passes** — `tests/test_artifacts.py` (18 tests) all green
 
 ---
 
 ## Open Questions (for post-spec review)
 
-The Node 14 / QEMU question is moot (runtime is Node 20 Alpine). Remaining
-notes (see also next to `config.yaml`): health check on 11470; SO_REUSEADDR
-workaround if users hit port-binding lag.
+1. Does HA's builder support Node 14 base images for all 3 arches?
+   - If not, pin `amd64` only in `arch:` list and document.
+2. Should we include `SO_REUSEADDR` workaround? (Some HA installs report port-binding lag for the Stremio server during HA restart.)
+3. Health check — add a minimal check that the container responds on 11470?
