@@ -1,8 +1,8 @@
 ---
 name: "Stremio Server"
 slug: "stremio-server"
-version: "4.22.0-2"
-version_str: "4.22.0-2"
+version: "4.22.0-1"
+version_str: "4.22.0-1"
 description: "Self-hosted Stremio streaming server for Home Assistant"
 url: "https://github.com/Mother-Goose/stremio-ha-addon"
 

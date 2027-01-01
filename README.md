@@ -60,24 +60,6 @@ That's it — one line for the upstream image tag, one for the add-on version.
 
 > Tip: put a reverse proxy (NGINX, Traefik, etc.) in front of the HTTPS port
 > if you want TLS termination and a friendly hostname.
->
-> ## Verify HTTPS certificate endpoint
->
-> After the add-on starts, confirm the HTTPS endpoint is reachable using the
-> add-on's `IPADDRESS` parameter (the IP configured in the add-on options):
->
-> ```sh
-> curl -s "http://homeassistant.local:11470/get-https?authKey=<your-auth-key>&ipAddress=<your-ip-address>"
-> ```
->
-> It should return something like:
->
-> ```json
-> {"ipAddress":"90.251.16.198","domain":"90-251-16-198.519b6502d940.stremio.rocks","port":12470}
-> ```
->
-> The `ipAddress` value should match the `IPADDRESS` option set in the add-on
-> configuration (the add-on's `IPADDRESS` env var drives this parameter).
 
 ## Troubleshooting
 

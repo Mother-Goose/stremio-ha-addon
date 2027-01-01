@@ -4,11 +4,6 @@ All notable changes to this Home Assistant add-on will be documented here.
 
 ## [Unreleased]
 
-## [4.22.0-2] - 2026-12-31
-- Version bump to roll Docker Hub migration changes
-- Add `check-https.sh` to validate HTTPS endpoint using `IPADDRESS` add-on parameter
-- Wire `check-https.sh` into `start.sh` for automatic HTTPS check on startup
-
 ## [4.22.0-1] - 2026-12-31
 - Update to Stremio server.js v4.22.0
 - Bump add-on version from 4.20.3-1 to 4.22.0-1
