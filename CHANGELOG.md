@@ -4,6 +4,9 @@ All notable changes to this Home Assistant add-on will be documented here.
 
 ## [Unreleased]
 
+## [4.22.0-3] - 2027-01-01
+- Bump add-on version to 4.22.0-3.
+
 ## [4.22.0-1] - 2026-12-31
 - Update to Stremio server.js v4.22.0
 - Bump add-on version from 4.20.3-1 to 4.22.0-1
