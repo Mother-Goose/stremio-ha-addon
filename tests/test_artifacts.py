@@ -59,7 +59,7 @@ class TestDockerfile(unittest.TestCase):
 
     def test_multi_stage_design(self):
         # Dockerfile uses a two-stage build: upstream image + Node 20 runtime
-        self.assertIn("FROM stremio/server:v4.22.0 AS upstream", self.text)
+        self.assertIn("FROM stremio/server:v4.25.3 AS upstream", self.text)
         self.assertIn("FROM node:20-alpine", self.text)
 
     def test_server_js_from_upstream(self):
@@ -113,8 +113,14 @@ class TestConfigYaml(unittest.TestCase):
 
     def test_version_format(self):
         v = self.data["version"]
-        # Expect <stremio-version>-<addon-build> e.g. 4.22.0-1
+        # Expect <stremio-version>-<addon-build> e.g. 4.25.3-1
         self.assertRegex(v, r"^\d+\.\d+\.\d+-\d+$", f"Bad version format: {v}")
+        # Addon version must match the Dockerfile upstream tag
+        dockerfile = (SERVER_DIR / "Dockerfile").read_text()
+        m = re.search(r"FROM stremio/server:v(\d+\.\d+\.\d+) AS upstream", dockerfile)
+        self.assertIsNotNone(m, "Dockerfile must pin FROM stremio/server:vX.Y.Z AS upstream")
+        self.assertTrue(v.startswith(m.group(1) + "-"),
+                        f"Addon version {v} must match upstream server version {m.group(1)}")
 
     def test_slug(self):
         self.assertEqual(self.data["slug"], "stremio-server")

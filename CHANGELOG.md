@@ -4,6 +4,11 @@ All notable changes to this Home Assistant add-on will be documented here.
 
 ## [Unreleased]
 
+## [4.25.3-1] - 2027-01-02
+- Update to Stremio server v4.25.3 from Docker Hub image `stremio/server:v4.25.3`
+- Bump `FROM` tag in `stremio-server/Dockerfile` to `stremio/server:v4.25.3`
+- Bump add-on version from 4.22.0-6 to 4.25.3-1 (version format: `<stremio-version>-<addon-build>`)
+
 ## [4.22.0-6] - 2027-01-02
 - Set addon version to match server version 4.22.0 with `-6` build identifier per versioning convention
 - Version format: `<stremio-version>-<addon-build>` (e.g., `4.22.0-6`)

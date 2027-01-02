@@ -124,7 +124,7 @@ stremio-ha-addon/
 
 ```dockerfile
 # Stage 1: upstream Stremio server image (contains server.js)
-FROM stremio/server:v4.22.0 AS upstream
+FROM stremio/server:v4.25.3 AS upstream
 
 # Stage 2: HA-optimized runtime (Node 20 for certificate.js globals; apk ffmpeg)
 FROM node:20-alpine
@@ -187,8 +187,8 @@ Points at the real `stremio-server/config.yaml`:
   they are passed as Docker env vars)
 - `legacy: true`, `host_network: false`, `arch: [amd64, aarch64, armv7]`
 
-**Versioning scheme:** `<stremio-version>-<addon-build>` (e.g., `4.22.0-1`).
-- `4.22.0` = upstream server.js version (pinned via `FROM stremio/server:v4.22.0`)
+**Versioning scheme:** `<stremio-version>-<addon-build>` (e.g., `4.25.3-1`).
+- `4.25.3` = upstream server.js version (pinned via `FROM stremio/server:v4.25.3`)
 - `-1` = revision of this add-on packaging
 
 **Architecture support:** `amd64` (x86_64), `aarch64` (ARM 64-bit), `armv7` (32-bit ARM)
@@ -287,7 +287,7 @@ Before marking the spec complete:
 
 1. **Build succeeds** — `docker build` of the multi-stage Dockerfile
 2. **server.js sourced from upstream** — image contains `server.js` copied
-   from the `stremio/server:v4.22.0` stage (not fetched from `dl.strem.io`)
+   from the `stremio/server:v4.25.3` stage (not fetched from `dl.strem.io`)
 3. **Container starts** — `docker run` → `start.sh` runs `node server.js`
    without crash (Node 20 provides `fetch`/`AbortController`)
 4. **Port reachable** — `curl http://localhost:11470` returns JSON API spec

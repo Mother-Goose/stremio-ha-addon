@@ -8,7 +8,7 @@
 # ----------------------------------------------------------------------
 # Stage 1: upstream Stremio server image (contains server.js)
 # ----------------------------------------------------------------------
-FROM stremio/server:v4.22.0 AS upstream
+FROM stremio/server:v4.25.3 AS upstream
 
 # ----------------------------------------------------------------------
 # Stage 2: HA-optimized runtime

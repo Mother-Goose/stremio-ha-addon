@@ -31,8 +31,8 @@ server inside your HA environment.
 
 | Field | Default | Description |
 |---|---|---|
-| `version` | `4.22.0-1` | Add-on release version. Bump this when updating. |
-| `FROM` tag | `stremio/server:v4.22.0` | Upstream Docker Hub image tag. Edit in `stremio-server/Dockerfile`. |
+| `version` | `4.25.3-1` | Add-on release version. Bump this when updating. |
+| `FROM` tag | `stremio/server:v4.25.3` | Upstream Docker Hub image tag. Edit in `stremio-server/Dockerfile`. |
 | `FFMPEG_BIN` | `/usr/bin/ffmpeg` | Path to ffmpeg binary inside the container. |
 | `FFPROBE_BIN` | `/usr/bin/ffprobe` | Path to ffprobe binary inside the container. |
 | `NO_CORS` | `1` | Disable CORS checks (needed for HA web UI). |
@@ -43,10 +43,10 @@ instance via the HA add-on configuration editor.
 
 ## Updating to a new Stremio release
 
-When Stremio publishes a new upstream image tag (e.g., `v4.23.0`):
+When Stremio publishes a new upstream image tag (e.g., `v4.26.0`):
 
-1. Edit the `FROM` tag in `stremio-server/Dockerfile` from `stremio/server:v4.22.0` to `stremio/server:v4.23.0`.
-2. Bump the add-on `version:` field — see CHANGELOG pattern `[4.22.0-1]`.
+1. Edit the `FROM` tag in `stremio-server/Dockerfile` from `stremio/server:v4.25.3` to the new tag.
+2. Bump the add-on `version:` field — see CHANGELOG pattern `[4.25.3-1]`.
 3. Publish via HA repository manifest.
 
 That's it — one line for the upstream image tag, one for the add-on version.
