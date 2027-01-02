@@ -4,6 +4,10 @@ All notable changes to this Home Assistant add-on will be documented here.
 
 ## [Unreleased]
 
+## [4.22.0-6] - 2027-01-02
+- Set addon version to match server version 4.22.0 with `-6` build identifier per versioning convention
+- Version format: `<stremio-version>-<addon-build>` (e.g., `4.22.0-6`)
+
 ## [4.22.0-5] - 2027-01-02
 - Make cert load in start.sh non-fatal (fall back to HTTP if load fails), preventing restart-loop crash when `/root/.stremio-server` directory is missing or load encounters unexpected errors
 - Update Dockerfile to include `curl` dependency for `check-https.sh` (`apk add curl`)
@@ -24,7 +28,7 @@ All notable changes to this Home Assistant add-on will be documented here.
   (currently up to v4.25.3) even when `dl.strem.io` lags behind.
 - Runtime now uses Node 20 Alpine (needed by `certificate.js` for
   global `fetch`/`AbortController`; upstream image ships Node 14) and
-  installs ffmpeg/ffprobe via `apk` (upstream image ships no ffmpeg).
+  installs ffmpeg/ffprobe via apk (upstream image ships no ffmpeg).
 - Removed `build.args.VERSION` / `build.args.JELLYFIN_VERSION` from
   config.yaml — the upstream version is now pinned via the `FROM` tag in
   the Dockerfile.
