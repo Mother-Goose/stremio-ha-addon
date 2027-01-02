@@ -3,8 +3,8 @@
 # First, run certificate fetch if IPADDRESS is set
 if [ -n "${IPADDRESS}" ]; then
     cd /stremio
-    node certificate.js --action fetch
-    FETCH_STATUS=$?
+    FETCH_STATUS=0
+    node certificate.js --action fetch || FETCH_STATUS=$?
 
     if [ "${FETCH_STATUS}" -eq 0 ] && [ -f "/stremio/certificates.pem" ]; then
         echo "[cert] Certificate fetched successfully"
@@ -17,9 +17,13 @@ if [ -n "${IPADDRESS}" ]; then
         # Add /etc/hosts entry so the *.stremio.rocks domain resolves
         IP_DOMAIN=$(echo "${RESOLVED_IP}" | sed 's/\./-/g')
         echo "${RESOLVED_IP} ${IP_DOMAIN}.519b6502d940.stremio.rocks" >> /etc/hosts
-        # Load the cert into the config
+        # Load the cert into the config (non-fatal: fall back to HTTP only if load fails)
         mkdir -p /root/.stremio-server || true
-        node certificate.js --action load --pem-path "/stremio/certificates.pem" --domain "${IP_DOMAIN}.519b6502d940.stremio.rocks" --json-path "/root/.stremio-server/httpsCert.json"
+        if node certificate.js --action load --pem-path "/stremio/certificates.pem" --domain "${IP_DOMAIN}.519b6502d940.stremio.rocks" --json-path "/root/.stremio-server/httpsCert.json"; then
+            echo "[cert] Certificate information saved to /root/.stremio-server/httpsCert.json"
+        else
+            echo "[cert] Certificate load failed — falling back to HTTP only"
+        fi
     else
         echo "[cert] Failed to fetch certificate — falling back to HTTP only"
     fi

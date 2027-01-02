@@ -4,6 +4,11 @@ All notable changes to this Home Assistant add-on will be documented here.
 
 ## [Unreleased]
 
+## [4.22.0-5] - 2027-01-02
+- Make cert load in start.sh non-fatal (fall back to HTTP if load fails), preventing restart-loop crash when `/root/.stremio-server` directory is missing or load encounters unexpected errors
+- Update Dockerfile to include `curl` dependency for `check-https.sh` (`apk add curl`)
+- Bump add-on version to 4.22.0-5 to roll all migration + robustness fixes into a single release
+
 ## [4.22.0-2] - 2026-12-31
 - Version bump to roll Docker Hub migration changes
 - Add `check-https.sh` to validate HTTPS endpoint using `IPADDRESS` add-on parameter
